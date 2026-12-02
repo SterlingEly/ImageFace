@@ -83,5 +83,14 @@ Pebble.addEventListener('ready', function () {
 Pebble.addEventListener('appmessage', function (e) {
   var p = e.payload;
   if (p.ReqBpp === undefined) return;
+  // This spike supports only the two full-screen target geometries.
+  var knownSize = (p.ReqW === 200 && p.ReqH === 228) ||
+                  (p.ReqW === 260 && p.ReqH === 260);
+  if (!knownSize || (p.ReqBpp !== 4 && p.ReqBpp !== 8) ||
+      typeof p.ReqChunk !== 'number' || p.ReqChunk < 256 ||
+      p.ReqChunk !== Math.floor(p.ReqChunk) || !isFinite(p.ReqChunk)) {
+    console.log('ignoring invalid image request');
+    return;
+  }
   sendImage(p.ReqW, p.ReqH, p.ReqBpp, p.ReqChunk);
 });
