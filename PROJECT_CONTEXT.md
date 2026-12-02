@@ -7,8 +7,7 @@ heap remains, and what timing the actual phone/watch combination produces.
 
 ## Provenance, credit and assets
 
-[Initial Git revision](https://github.com/SterlingEly/ImageFace/commit/42d8169cc8132e44020bcea222bd63758a698cc6)
-contains the original code and experiment record. The manifest names Sterling
+Git records the Nov 1, 2026 prototype burst: [manifest](https://github.com/SterlingEly/ImageFace/commit/83815250b95a), [phone generator](https://github.com/SterlingEly/ImageFace/commit/2e31a9f5feb9), [watch receiver](https://github.com/SterlingEly/ImageFace/commit/5c45acf05e8a) and [first experiment README](https://github.com/SterlingEly/ImageFace/commit/42d8169cc8132e44020bcea222bd63758a698cc6). The manifest names Sterling
 Ely as author. Original README states the first implementation was not built;
 it does not establish originating discussion, a successful physical test, or a
 release. Keep original implementation attribution intact; subsequent review/
@@ -61,7 +60,7 @@ source; there are no committed image assets or store copy.
 5. Maximum AppMessage inbox, actual image memory and speed remain unverified;
    4096 is a fallback request, not an independently measured safe maximum.
 
-December 2026 review: a clean SDK 4.44 build produced a PBW containing emery and gabbro binaries and a bundled PebbleKit JS entry. A mock phone AppMessage check covered both geometries and depths with three chunk sizes and a simulated retry per run; run it with `node tests/phone-transfer.cjs`. It can also check bundled JS with `node tests/phone-transfer.cjs build/pebble-js-app.js`. No captured hardware results are available. The review branch does not change
+December 2026 review: a clean SDK 4.44 build produced a PBW containing emery and gabbro binaries and a bundled PebbleKit JS entry. A mock phone AppMessage check covered both geometries and depths with three chunk sizes and a simulated retry per run; run it with `node tests/phone-transfer.cjs`. It can also check bundled JS with `node tests/phone-transfer.cjs build/pebble-js-app.js`. The Emery emulator displayed a completed 4bpp transfer with the grid and render visible (`22KB 1.24s`, `free 114K>92K>92K`, `inbox 8200 nib hi ok`). These are observations in one emulator run, not a performance baseline or physical measurements. No captured hardware results are available. The review branch does not change
 release status. Keep measurements here or in a checked-in test record, then
 summarize durable outcomes in the project portfolio instead of duplicating
 implementation context there.
