@@ -5,6 +5,9 @@ Internal history of the Image Face repo. There is no public release; the manifes
 
 ## Unreleased
 
+### License (2026-12-03)
+- Added `LICENSE`: the code is GPL-3.0-or-later. Images and written material are CC BY-SA 4.0. Details in the README's "License" section.
+
 ### 2026-12-03 — handoff pass
 - Comments only (`7688669`): header comments in `src/c/main.c` and `src/pkjs/index.js` (purpose,
   message flow, wire format, report lines); a why-comment on every function and on the

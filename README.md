@@ -42,3 +42,14 @@ Image-handling ideas from Photo Face (tomrav/pebble-image-faces, MIT) and PhotoW
 
 Contributors: read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) before changing code.
 Store listing: [STORE_LISTING.md](STORE_LISTING.md) (not published).
+
+## License
+
+Copyright © 2026 Sterling Ely.
+
+- **Code** (the C and JavaScript source and the build files) is licensed under the GNU General Public License, version 3 or (at your option) any later version. The full text is in [`LICENSE`](LICENSE).
+- **Images and written material** (icons, screenshots and the Markdown documents) are licensed under [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) (CC BY-SA 4.0).
+
+Both licenses let anyone share and adapt the work, as long as they credit the author and release their version under the same terms.
+
+There is no third-party code in this repository. Photo Face is credited above for ideas only. If its image engine (MIT licensed) is adapted later, its MIT notice must be kept with that code; MIT code can be included in a GPL project.
