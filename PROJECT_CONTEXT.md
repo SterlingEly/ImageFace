@@ -1,0 +1,274 @@
+# Image Face — Project Context
+
+> Read this file before changing code. It is the rebuild-grade record: a new contributor, human
+> or AI, should be able to continue the work or rebuild the face from this file plus the code.
+
+**What Image Face is meant to be:** a watchface for the Pebble Time 2 (emery) and Pebble Round 2
+(gabbro) that shows a user-chosen photo with a large, easy-to-read time, a small date and a few
+optional info lines, in a handful of designed layouts that leave room for the picture.
+
+**What this repo holds today:** only a **transfer spike**: a diagnostic face that streams a
+synthetic test chart from the phone to the watch and reports size, time and free heap. The face
+itself has not been started in code. There is no store listing.
+
+**Status (2026-12-03):** experiment / pre-design. Product direction proposed, not decided.
+Spike builds on the current SDK; never run on a real watch.
+
+---
+
+## Current state and next steps (2026-12-03)
+
+**Last work (2026-11-01).** After the spike was written, the owner asked whether this kind of face
+already exists, and for a comparison with the existing photo faces. The survey
+(`docs/competitor-survey-2026-11-01.md`) found the field crowded (Photo Face and PhotoWatch both
+support the Round 2). The owner then proposed the direction in "Product direction" below:
+essentially the existing photo faces plus elements of Radium and TallBoy, cleaned and simplified,
+as a new face. The last recommendation given in response: yes, if it stays curated; reuse Photo
+Face's MIT image engine (fork, option B) rather than rebuild transport; first try Photo Face and
+PhotoWatch on a Round 2 to see what "better" has to beat. **The owner had not answered that
+recommendation** when work moved out of the design session. Nothing from it was built.
+
+**Since then (2026-12-02/03, other contributors):** a review branch fixed spike bugs and
+emulator-tested them; main took only the build fix (`c0436b2`); this pass added comments and docs.
+
+**Open questions for the owner** (with the current leaning, where there is one):
+1. Build strategy: (A) contribute layouts upstream to Photo Face, (B) fork Photo Face's MIT engine
+   and write a new overlay/layout/settings layer, (C) everything from scratch. Recommended: B.
+   The owner leans to "a new face rather than adapting old ones", which fits B or C.
+2. Has Photo Face / PhotoWatch been tried on the Round 2, and how do they look? (10-minute test;
+   it sets the bar.)
+3. Which layouts: the draft-1 set (Time Bottom, Time Top, Centred, Bottom + Rim) plus TallBoy-style
+   stacked left/right? Which is the default? (Draft 1 default: Time Bottom.)
+4. Which info fields (draft 1 asked for three favourites), and how many lines per layout?
+5. Arcs: steps/battery ring or day/night arc, like Radium? Optional or a layout of its own?
+6. Type: system fonts only (owner's lean), and possibly TallBoy's digits. Note TallBoy's digits
+   are vector-drawn shapes, not a font, and are large and animated; over a photo their legibility
+   is untested.
+7. Name: "Image Face" is the working name; no store app of that name was found (the store is not
+   directly searchable, so this is not proof).
+8. Settings-page hosting: a hosted page (as Photo Face) versus a `data:` URL page with the image
+   returned through `pebblejs://close#` (as PhotoWatch, 30 KB PNG limit).
+9. The spike: merge the review branch fixes, run it on a Round 2, or retire it? If option B is
+   chosen, the spike's transport is not needed and it becomes a heap/firmware probe at most.
+
+**Questions the owner asked that are answered:** "Does this type of face already exist?" Yes
+(survey). "Is there room for something better, even if a bit redundant?" Probably, in layouts,
+ambient arcs and curation, not in image handling.
+
+**Unfixed bugs and risks** (spike, main branch; fixed on the review branch, see "Known bugs").
+
+**Pending device checks:** everything. No phone or watch run exists for any code here.
+
+**Next step, in order:**
+1. Owner decides the build strategy (question 1) after trying Photo Face / PhotoWatch on the Round 2.
+2. Write spec draft 2 (layouts, info fields, arcs, type, settings), grounded in TallBoy's slot
+   registry and layouts and Radium 2's ring code, read from those repos rather than recalled.
+3. Decide the spike's fate (question 9).
+4. Only then start the face itself, building and screenshot-checking on the emulator before
+   asking the owner to look.
+
+---
+
+## Design intent
+
+Pebble faces in this family are deliberate positions on one balance: how easy the time and data
+are to read versus how artful the presentation is. Three levers set the position: the **time
+encoding** (legible digits ↔ artful geometry), **ambient channels** (information felt as colour,
+fill, rings), and the **precision path** (how you get exact data when you want it).
+
+Image Face's intended position:
+- **Time encoding: legible.** A large, plain time in system fonts. The artfulness comes from the
+  wearer's own picture, not from encoding the time.
+- **Ambient channels: optional arcs**, borrowed from Radium (steps/battery ring, or a day/night arc).
+- **Precision path: a few info lines**, and TallBoy-style layouts that trade picture area for
+  density.
+- **Simplicity is the point.** Few, well-made options; layouts are designed, not assembled from a
+  grid. Matching other photo faces feature for feature is the failure mode.
+
+How the direction evolved (design notes, all 2026-11-01):
+1. Start: gabbro only, "a given image" with a large time and small date at the bottom, after a
+   reference photo of a non-Pebble watch showing game-disc art with the time below centre.
+2. Two layouts wanted from the start: time-bottom (time below centre, date under it) and time-top.
+3. User-uploaded images make it "actually useful and worth making for all watches"; bundled images
+   only as options.
+4. Black-and-white watches dropped as "kinda pointless": emery and gabbro only.
+5. Early idea: take Radium's or TallBoy's framework, simplify it, put a custom background behind
+   it. Then: a photo option would "muddy the point" of Radium and TallBoy, so a simple time plus a
+   few info lines over a chosen image.
+6. Latest: only system fonts (maybe TallBoy's), a good selection of info lines, optional
+   step/battery or day/night arcs like Radium, simplicity first but good layout options to make room
+   for photos, possibly TallBoy's left/right stacked layouts. In effect the existing photo faces plus
+   elements of Radium and TallBoy, cleaned and simplified, as a **new** face rather than an adaptation.
+
+Colour and type taste recorded so far: legible white/black outlined text over the image (spike and
+first pass); system fonts; "Auto" ink chosen from the image was proposed in draft 1, not decided.
+No feedback on the look of any rendered output exists yet (nothing has run on a watch).
+
+## Product direction (proposed 2026-11-01, not decided)
+
+See `docs/SPEC-draft-1.md` (draft 1, with corrections) and the survey. Summary of the proposal:
+
+| Area | Proposal |
+|---|---|
+| Platforms | emery and gabbro only (colour, high resolution). |
+| Image engine | Fork Photo Face's MIT engine: strip-pack decode into a 6-bit circle canvas (~40 KB), persistent cache (1 MiB on PebbleOS 4.9.171+), single 32 KB arena, browser-side dithering against the real palette. Keep its MIT notice. |
+| Layouts | 4–5 designed presets: Time Bottom (default), Time Top, Centred, Bottom + ring; TallBoy-style stacked left/right with an info column. Every block stays inside the circle's chord at its height. |
+| Info lines | 8–10 fields ported from TallBoy's slot set (date, weather + temp, steps, battery, heart rate on supported models, sunrise/sunset, UV, AQI, phone disconnected). Hide data that is missing or stale rather than show a misleading zero. Plain ASCII weather ("72F"; the degree sign breaks system-font text). |
+| Arcs | Optional Radium-style ring (steps with battery marker, or day/night). Needs an outline or scrim to read over a dithered photo. |
+| Type | System fonts only to start; curated 3–4 clock styles at most. |
+| Settings | Much shorter than Photo Face's; image upload, crop, layout, fields, colour. |
+| Input | Watchfaces get no buttons or touch; shake/wrist flick only. |
+
+Main risk: gabbro memory. The image engine needs about 72 KB of roughly 128 KB before layouts,
+fonts and info lines. Measure before designing around it.
+
+## Repository structure and code map
+
+```
+package.json        manifest (pebble block: uuid, targets emery+gabbro, message keys)
+wscript             standard Waf build (pbl_build + pbl_bundle), works on current SDKs
+src/c/main.c        watch side of the spike: request, receive into a GBitmap, draw, report
+src/pkjs/index.js   phone side of the spike: synthetic test chart, chunked AppMessage sender
+docs/SPEC-draft-1.md                 product spec draft 1 (2026-11-01) + corrections
+docs/competitor-survey-2026-11-01.md photo-face survey and how Photo Face / PhotoWatch work
+docs/wip/                            unfinished or lost work, never built
+CHANGELOG.md, README.md, STORE_LISTING.md
+```
+
+## Build and run
+
+- **CloudPebble:** import `SterlingEly/ImageFace`, branch `main`. CloudPebble writes its own wscript.
+- **Local SDK:** `pebble build`, then `pebble install --emulator gabbro` (or `emery`). The official
+  SDK servers may be unreachable from some build machines; record which SDK built each result.
+- **Phone-side mock test:** on the review branch, `node tests/phone-transfer.cjs` runs 12 mock
+  AppMessage transfers (both screen sizes, both formats, three chunk sizes, one forced retry each)
+  and 3 invalid requests. Against main's `index.js` the 12 transfers pass and the invalid-request
+  check fails, because main does not validate requests (2026-12-03).
+- Target platforms are deliberately emery and gabbro only; the five other platforms (aplite,
+  basalt, chalk, diorite, flint) are out of scope (B&W or low resolution).
+
+## Spike architecture (stable)
+
+Messages, all declared in `package.json` → `pebble.messageKeys` (an append-only contract; never
+rename or renumber):
+
+| Direction | Keys | Meaning |
+|---|---|---|
+| phone → watch | `JsReady` | PebbleKit JS started; watch sends a request |
+| watch → phone | `ReqBpp`, `ReqW`, `ReqH`, `ReqChunk` | format (4 or 8), screen size, max chunk bytes |
+| phone → watch | `ImgW`, `ImgH`, `ImgBpp`, `ImgTotal`, `ImgPalette` (4bpp only) | header |
+| phone → watch | `ChunkOffset`, `ChunkData` | one chunk, strictly one message in flight |
+
+Wire format: 4bpp = 16 GColor8 palette bytes + packed indices, **left pixel in the high nibble**,
+ceil(w/2) bytes per row; 8bpp = one GColor8 (argb2222, `0b11rrggbb`) byte per pixel. Wire rows have
+no padding; the watch re-spaces them onto the bitmap stride.
+
+| Constant | Value | Why |
+|---|---|---|
+| watchdog | 20,000 ms | whole-transfer timeout |
+| `ReqChunk` | inbox − 64 B | headroom for dictionary header and offset tuple |
+| JS chunk clamp | 256 … 8000 B | sane message count; under the 8,200 B inbox the emulators reported |
+| JS NACK retry | 5 × 150 ms | then stop; the watchdog reports the failure |
+| outbox | 256 B | only the small request goes watch → phone |
+| inbox fallback | 4096 B | used if the maximum fails to open; a guess, not measured |
+| test chart | probe pair at even centre x; 3 px yellow rim; white grid every 52 px; 12 px bands | each exposes one bug class (nibble order, clipping, stride, palette) |
+| report box | y 36, 56 px tall, Gothic 14 Bold | up to 3 lines |
+| time box | y 138, 50 px tall, Bitham 42 Bold | the first layout idea's "time below centre" |
+
+Nibble order is not documented by Pebble, so the watch reads the centre pixel back from the
+frame buffer: red (`0xF0`) = high-nibble-first correct; blue (`0xC3`) = swapped, so it swaps
+every nibble and redraws.
+
+## Platform facts and corrections
+
+- gabbro = Pebble Round 2: 260×260 round, 64 colours, health. emery = Pebble Time 2: 200×228,
+  64 colours, health, heart rate.
+- **Watchfaces get no button or touch events**, even on watches with touchscreens; shake (accel
+  tap) and timers are the only input. (An earlier assumption that gabbro touch could be used was wrong.)
+- **Colour images can be stored on the watch**: persistent storage is 1 MiB on PebbleOS 4.9.171
+  and later (4 KB before). (An earlier assumption that they could not was wrong for current firmware.)
+- **Both Photo Face and PhotoWatch support the Round 2.** (An early assumption otherwise was wrong.)
+- Round frame buffers have variable-length rows; read them with `gbitmap_get_data_row_info()`,
+  never one global bytes-per-row (spike bug, below).
+- Free heap at launch on the emulator: about 114 KB on both emery and gabbro (SDK 4.44, one run).
+  A 260×260 8-bit bitmap is 67,600 B, so 8bpp may fit in the spike, which holds no PNG. Not tested.
+
+## Verification record
+
+| Rung | Revision | Result |
+|---|---|---|
+| Static | `7688669` (main) | comments only; code identical with comments stripped; stub-header `gcc -fsyntax-only` clean (rect and round); `node --check` clean |
+| Build | `c0436b2` (main) | builds for emery and gabbro on SDK 4.47.3 (built from PebbleOS source, main `75b44e9`) |
+| Build | `7af0360` (review branch) | SDK 4.44: PBW with emery and gabbro binaries and bundled JS |
+| Mock | `7af0360` | 12 phone-side AppMessage cases pass on source and bundled JS |
+| Emulator | `7af0360` | 4bpp chart displayed with straight grid; gabbro showed the circular rim. emery `22KB 1.24s`, `free 114K>92K>92K`, `inbox 8200 nib hi ok`; gabbro `33KB 0.35s`, `free 114K>81K>81K`, `inbox 8200 nib hi ok`. One run each; not benchmarks. 8bpp not run. |
+| Phone / watch | — | none |
+
+## Known bugs (main branch)
+
+All are fixed on `lumen/pebble-audit-2026-12-02` (`7af0360`, emulator-tested). Merging is the
+owner's decision; a merge will conflict with this pass's comments in `main.c` and `index.js`, so
+take the review branch's code and re-apply the comments.
+
+1. **Nibble probe reads the wrong pixel on gabbro**: it indexes the round frame buffer with one
+   bytes-per-row value. Fix: `gbitmap_get_data_row_info()`.
+2. **Timer wrap**: `now_ms()` uses `s % 100000`, so a transfer spanning the wrap (every ~27.8 h)
+   shows a huge time.
+3. **Shake during a transfer restarts it**, and a late header after a timeout starts a new image
+   (no state check; no request ID).
+4. **Header and chunk tuples are not checked**: missing keys dereference NULL; offsets and lengths
+   are trusted.
+5. `fail()` keeps the image and leaves the timer running; the timer is not cancelled at exit;
+   `app_message_open` failure is not reported.
+6. Phone side does not validate the watch's request.
+
+Still open even on the review branch: no request ID, so packets delayed across a timeout cannot
+be told apart (test on hardware before adding one).
+
+## Rejected approaches
+
+| Approach | Why not |
+|---|---|
+| Gabbro-only face with one bundled background (first pass, 2026-11-01) | Users need their own images; see `docs/wip/2026-11-01-first-pass-gabbro-face.md`. |
+| Shipping game-disc artwork as bundled options | Third-party copyrighted art; fine for private testing only. |
+| B&W platforms | A photo face is "kinda pointless" in black and white (owner, 2026-11-01). |
+| Building the image transport from scratch (option C) | Re-solves heap fragmentation, persist journaling and retry ordering that Photo Face already solved. |
+| A grid editor for data points | That is Photo Face's approach; Image Face's case rests on designed layouts. |
+| Adding a photo option to Radium or TallBoy | Muddies the point of both faces (owner, 2026-11-01). |
+| Touch or buttons for photo rotation | Watchfaces receive neither. |
+
+## Version history
+
+| Version | Date | What |
+|---|---|---|
+| first pass (no version) | 2026-11-01 | Gabbro-only face with a bundled background, time-bottom/top switch. Never committed; lost. |
+| spike 0.1.0 | 2026-11-01 | Transfer spike: manifest `8381525`, wscript `86e4d91`, phone side `2e31a9f`, watch side `5c45acf`, README `42d8169`. Written without an SDK; did not build on current SDKs. |
+| review branch | 2026-12-02 | `7af0360`, `bf29a6b`, `8cda75c` on `lumen/pebble-audit-2026-12-02`: bug fixes, request validation, mock test, docs, emulator evidence. Not merged. |
+| build fix | 2026-12-03 | `c0436b2`: standard wscript from `7af0360`; builds on SDK 4.47.3. |
+| handoff pass | 2026-12-03 | Comments-only code pass (`7688669`) and these docs. |
+
+The manifest version stays `0.1.0`; there is no public version.
+
+## Assets
+
+None in the repo. The test chart is generated in code. Images used during design (a reference
+photo of another watch, game-disc scans and 260×260 crops of them, a layout mockup drawn over
+those crops) are third-party material and are deliberately not committed.
+
+## Credits
+
+Design: Sterling Ely. Implementation: Sterling Ely with Claude (spike, 2026-11-01); review fixes
+and emulator testing by Lumen (2026-12-02). Image-engine ideas credited to Photo Face
+(tomrav/pebble-image-faces, MIT) and PhotoWatch (TomHol); no code from either is in this repo.
+
+## Related projects
+
+| Repo | Relation |
+|---|---|
+| [TallBoy](https://github.com/SterlingEly/TallBoy) | source of the stacked left/right layouts and the info-slot set |
+| [Radium2](https://github.com/SterlingEly/Radium2) | source of the ring / arc idea (published face) |
+| [BarGraph2](https://github.com/SterlingEly/BarGraph2), [PixelSampler](https://github.com/SterlingEly/PixelSampler), [Monogram](https://github.com/SterlingEly/Monogram) | sibling faces and tools |
+
+## Last updated
+
+2026-12-03 — handoff pass (comments, docs, design history).

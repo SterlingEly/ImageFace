@@ -1,38 +1,44 @@
-# Image Face — transfer spike (emery + gabbro)
+# Image Face
 
-Throwaway face to answer one question: **can we stream a full-screen image from the phone
-into RAM on gabbro/emery, with how much heap left, and how fast?**
+A planned watchface for the **Pebble Time 2** and **Pebble Round 2**: your own photo, a large and
+easy-to-read time, a small date and a few optional info lines, in a handful of designed layouts
+that leave room for the picture.
 
-## Layout
+**Status: experiment, not released.** There is no store listing yet (submission has not been
+planned). The face itself has not been built. This repo currently holds a **transfer spike**,
+a diagnostic face used to measure how well an image can be sent from the phone to the watch.
+
+## The idea
+
+Photo faces already exist for these watches (see `docs/competitor-survey-2026-11-01.md`). Image
+Face aims to be the simpler, better-composed one: system fonts, a short list of useful info lines,
+optional ambient arcs (steps, battery or day/night) and layouts that include stacked left/right
+arrangements, borrowed from the sibling faces [TallBoy](https://github.com/SterlingEly/TallBoy) and
+[Radium 2](https://github.com/SterlingEly/Radium2). Direction and open decisions are in
+[PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+
+## What the spike does
+
+It generates a test chart on the phone (blue bands, a white grid, a yellow rim and a red/blue
+probe pixel pair; no photos, no network) and streams it to the watch. The watch draws it full
+screen with the time and a report:
+
 ```
-package.json          (new SDK layout, same as Radium2: src/c + src/pkjs)
-wscript
-src/c/main.c          watch side
-src/pkjs/index.js     phone side (generates a synthetic test image — no photo needed)
+4bpp 33KB 2.31s          format, size, request -> last chunk time
+free 61K>27K>27K         free heap: before request > after allocation > after transfer
+inbox 8200 nib hi ok     AppMessage inbox size; 4-bit nibble-order check
 ```
 
-## What you see
-Concentric blue bands, a white 52px grid, a yellow rim at the edge of the screen, the time,
-and a 3-line report at the top:
+(Example numbers.) Shake your wrist to switch between 4-bit and 8-bit colour and fetch again.
 
-```
-4bpp 33KB 2.31s          <- format, size, transfer time (request -> last chunk)
-free 61K>27K>27K         <- heap free: before request > after bitmap alloc > after transfer
-inbox 8200 nib hi ok     <- AppMessage inbox size; 4-bit nibble order result
-```
+Try it: import `SterlingEly/ImageFace` (branch `main`) into CloudPebble, or run `pebble build` and
+`pebble install --emulator gabbro`. Known bugs and their fixes are listed in PROJECT_CONTEXT.md.
+Nothing here has been run on a real watch yet.
 
-**Shake your wrist** to switch 4bpp <-> 8bpp and re-fetch (the old image is freed first).
+## Credits
 
-## What to send back
-1. The report line for 4bpp and for 8bpp, on gabbro (and emery if you have one).
-2. Shake 5+ times: does it ever show `ERR`, `alloc FAILED` or `timeout`? Does free heap after
-   transfer drift down each time (fragmentation / leak)?
-3. Does the picture look right? Grid lines straight (stride OK), yellow rim all the way round,
-   bands smooth. Skewed or striped = stride/packing bug.
-4. Bluetooth distance/phone type: Android or iOS, which Pebble app.
+Design: Sterling Ely. Implementation: Sterling Ely & Claude; review and emulator testing by Lumen.
+Image-handling ideas from Photo Face (tomrav/pebble-image-faces, MIT) and PhotoWatch (TomHol).
 
-## Known unknowns (not verified — no SDK access when this was written)
-- **Not compiled.** The cloud workspace can't reach sdk.repebble.com. Expect a typo or two.
-- 4-bit nibble order isn't documented. The watch reads the centre pixel back from the
-  frame buffer; if red/blue are swapped it swaps every nibble and says `lo (fixed)`.
-- `app_message_inbox_size_maximum()` on gabbro is unknown; the face falls back to 4096.
+Contributors: read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) before changing code.
+Store listing: [STORE_LISTING.md](STORE_LISTING.md) (not published).
