@@ -35,11 +35,11 @@
 //   "inbox 8200 nib hi ok"   AppMessage inbox size; 4-bit nibble-order result
 //   (example numbers only; real readings are recorded in PROJECT_CONTEXT.md)
 //
-// Known issues on this branch (details and fixes: PROJECT_CONTEXT.md)
-//   A review branch (lumen/pebble-audit-2026-12-02, commit 7af0360) fixes the
-//   gabbro nibble probe, the timer wrap, shake-during-transfer restarts,
-//   unchecked header/chunk tuples and late packets after a timeout. Those fixes
-//   were emulator-tested but are not merged here; merging is the owner's call.
+// Robustness (history in PROJECT_CONTEXT.md, "Known bugs"): the gabbro nibble
+//   probe, the timer wrap, shake-during-transfer restarts, unchecked
+//   header/chunk tuples and late packets after a timeout were fixed on
+//   2026-12-07 with code from a review branch. Still open: there is no request
+//   ID, so a packet delayed across a timeout cannot be told apart.
 // =============================================================================
 #include <pebble.h>
 
@@ -67,14 +67,15 @@ static int      s_nib_tries;    // nibble probe attempts, capped at 3 per image
 static const char *s_err = "";
 static char     s_time[8];      // "HH:MM" or "H:MM" plus NUL
 
-// Milliseconds since an arbitrary point, for timing a transfer.
-// Known bug: "s % 100000" wraps every 100,000 s (~27.8 h); a transfer that
-// spans the wrap shows a huge time. Fixed on the review branch by dropping the
-// modulo and relying on unsigned subtraction.
+// Milliseconds since an arbitrary point, for timing a transfer. No modulo:
+// an earlier "s % 100000" wrapped every ~27.8 h and showed a huge time for a
+// transfer that spanned the wrap. The 32-bit result can still wrap, but
+// unsigned subtraction of two close samples gives the right difference.
 static uint32_t now_ms(void) {
   time_t s; uint16_t ms;
   time_ms(&s, &ms);
-  return (uint32_t)(s % 100000) * 1000u + ms;
+  // Unsigned subtraction of these samples handles wrap for short transfers.
+  return (uint32_t)s * 1000u + ms;
 }
 
 // Release the received image (and, for 4bpp, its palette: the bitmap owns it).
@@ -82,9 +83,11 @@ static void free_image(void) {
   if (s_img) { gbitmap_destroy(s_img); s_img = NULL; }
 }
 
-// Enter the error state and show why. The image is kept (the review branch
-// also frees it and cancels the timer here).
+// Enter the error state and show why. Cancels the watchdog and frees any
+// half-received image, so nothing is left running or allocated.
 static void fail(const char *why) {
+  if (s_timeout) { app_timer_cancel(s_timeout); s_timeout = NULL; }
+  free_image();
   s_state = ST_ERR;
   s_err = why;
   if (s_canvas) layer_mark_dirty(s_canvas);
@@ -102,6 +105,7 @@ static void timeout_cb(void *d) {
 // ReqChunk is the inbox size less 64 bytes of headroom for the dictionary
 // header and the ChunkOffset tuple; the phone clamps it to 256..8000.
 static void request_image(void) {
+  if (!s_canvas || s_state == ST_REQ || s_state == ST_RECV) return;
   free_image();                       // free the old image BEFORE building the new one
   if (s_timeout) { app_timer_cancel(s_timeout); s_timeout = NULL; }
   s_state = ST_REQ; s_got = 0; s_nib = 0; s_nib_tries = 0;
@@ -118,17 +122,27 @@ static void request_image(void) {
   dict_write_end(it);
   if (app_message_outbox_send() != APP_MSG_OK) { fail("send failed"); return; }
   s_timeout = app_timer_register(20000, timeout_cb, NULL);   // 20,000 ms watchdog
+  if (!s_timeout) { fail("timer alloc failed"); return; }
   layer_mark_dirty(s_canvas);
+}
+
+// Reads a 32-bit integer tuple into *out. Returns false (and leaves *out alone)
+// when the tuple is missing or is not a 4-byte integer, so a malformed message
+// is rejected instead of being dereferenced.
+static bool tuple_uint32(Tuple *tuple, uint32_t *out) {
+  if (!tuple || tuple->length != sizeof(uint32_t) ||
+      (tuple->type != TUPLE_UINT && tuple->type != TUPLE_INT)) return false;
+  *out = tuple->value->uint32;
+  return true;
 }
 
 // All phone -> watch messages land here. Three kinds, told apart by key:
 //   JsReady          the phone is up: start the first request
 //   ImgW (+ others)  header: allocate the bitmap for the coming chunks
 //   ChunkOffset/Data one slice of the image bytes
-// Known gaps (fixed on the review branch): the header's other tuples are
-// dereferenced without a NULL check, a header is accepted in any state (so a
-// late packet after a timeout can start a new image), and chunk offsets and
-// lengths are not checked against what was expected.
+// Every field is validated: a header is only accepted while a request is
+// pending (ST_REQ), must match this screen's size and bit depth, and chunks
+// must arrive in order and fit inside the announced total.
 static void inbox_received(DictionaryIterator *iter, void *ctx) {
   if (dict_find(iter, MESSAGE_KEY_JsReady)) {
     request_image();
@@ -136,20 +150,29 @@ static void inbox_received(DictionaryIterator *iter, void *ctx) {
   }
 
   Tuple *tw = dict_find(iter, MESSAGE_KEY_ImgW);
-  if (tw) {                           // ---- header
-    free_image();
-    s_w     = (int)tw->value->uint32;
-    s_h     = (int)dict_find(iter, MESSAGE_KEY_ImgH)->value->uint32;
-    s_bpp   = (int)dict_find(iter, MESSAGE_KEY_ImgBpp)->value->uint32;
-    s_total = dict_find(iter, MESSAGE_KEY_ImgTotal)->value->uint32;
-    s_tight = s_total / (uint32_t)s_h;    // wire bytes per row (no padding)
+  if (tw && s_state == ST_REQ) {      // ---- header (only while a request is pending)
+    uint32_t w, h, bpp, total;
+    GRect bounds = layer_get_bounds(s_canvas);
+    if (!tuple_uint32(tw, &w) ||
+        !tuple_uint32(dict_find(iter, MESSAGE_KEY_ImgH), &h) ||
+        !tuple_uint32(dict_find(iter, MESSAGE_KEY_ImgBpp), &bpp) ||
+        !tuple_uint32(dict_find(iter, MESSAGE_KEY_ImgTotal), &total) ||
+        w != (uint32_t)bounds.size.w || h != (uint32_t)bounds.size.h ||
+        w == 0 || h == 0 || bpp != (uint32_t)s_bpp) {
+      fail("invalid header");
+      return;
+    }
+    // Wire rows are tightly packed (no padding): 2 px per byte at 4 bpp.
+    uint32_t tight = (bpp == 4) ? (w + 1) / 2 : w;
+    if (total != tight * h) { fail("invalid image size"); return; }
+    s_w = (int)w; s_h = (int)h; s_total = total; s_tight = tight;
     s_got = 0;
 
     if (s_bpp == 4) {
       // 4bpp: copy the 16-entry palette to the heap and hand it to the bitmap
       // (free_on_destroy = true), so gbitmap_destroy() also frees it.
       Tuple *tp = dict_find(iter, MESSAGE_KEY_ImgPalette);
-      GColor *pal = (tp && tp->length >= 16) ? (GColor *)malloc(16) : NULL;
+      GColor *pal = (tp && tp->type == TUPLE_BYTE_ARRAY && tp->length == 16) ? (GColor *)malloc(16) : NULL;
       if (!pal) { fail("palette alloc"); return; }
       memcpy(pal, tp->value->data, 16);
       s_img = gbitmap_create_blank_with_palette(GSize(s_w, s_h), GBitmapFormat4BitPalette, pal, true);
@@ -159,6 +182,7 @@ static void inbox_received(DictionaryIterator *iter, void *ctx) {
       s_img = gbitmap_create_blank(GSize(s_w, s_h), GBitmapFormat8Bit);
     }
     if (!s_img) { fail("bitmap alloc FAILED"); return; }
+    if (gbitmap_get_bytes_per_row(s_img) < s_tight) { fail("invalid stride"); return; }
     s_free_alloc = (int)heap_bytes_free();
     s_state = ST_RECV;
     layer_mark_dirty(s_canvas);
@@ -168,7 +192,13 @@ static void inbox_received(DictionaryIterator *iter, void *ctx) {
   Tuple *to = dict_find(iter, MESSAGE_KEY_ChunkOffset);   // ---- chunk
   Tuple *td = dict_find(iter, MESSAGE_KEY_ChunkData);
   if (to && td && s_img && s_state == ST_RECV) {
-    uint32_t off = to->value->uint32;
+    uint32_t off;
+    if (!tuple_uint32(to, &off) || off != s_got ||
+        td->type != TUPLE_BYTE_ARRAY || td->length == 0 ||
+        td->length > s_total - s_got) {
+      fail("unexpected chunk");
+      return;
+    }
     uint8_t *dst = gbitmap_get_data(s_img);
     uint32_t stride = gbitmap_get_bytes_per_row(s_img);
     const uint8_t *src = td->value->data;
@@ -177,11 +207,10 @@ static void inbox_received(DictionaryIterator *iter, void *ctx) {
     for (uint32_t i = 0; i < td->length; i++) {
       uint32_t o = off + i;
       uint32_t row = o / s_tight;
-      if (row >= (uint32_t)s_h) break;
       dst[row * stride + (o - row * s_tight)] = src[i];
     }
     s_got += td->length;
-    if (s_got >= s_total) {
+    if (s_got == s_total) {
       s_t_done = now_ms();
       s_free_done = (int)heap_bytes_free();
       s_state = ST_READY;
@@ -269,10 +298,11 @@ static void canvas_update(Layer *layer, GContext *ctx) {
       s_nib_tries++;
       GBitmap *fb = graphics_capture_frame_buffer(ctx);
       if (fb) {
-        uint8_t *d = gbitmap_get_data(fb);
-        int rb = gbitmap_get_bytes_per_row(fb);
         int cx = (b.size.w >> 1) & ~1, cy = b.size.h >> 1;   // even x: probe pair shares one byte
-        uint8_t px = d[cy * rb + cx];
+        GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, (uint16_t)cy);
+        // Round framebuffers have a different width per row, so the pixel is
+        // found through the row info, not a global bytes-per-row.
+        uint8_t px = (row.data && cx >= row.min_x && cx <= row.max_x) ? row.data[cx] : 0;
         graphics_release_frame_buffer(ctx, fb);
         if (px == 0xF0) {
           s_nib = 1;
@@ -306,10 +336,11 @@ static void update_time(void) {
 static void tick_handler(struct tm *t, TimeUnits u) { update_time(); }
 
 // Shake (wrist flick): switch format and fetch again. Watchfaces get no button
-// or touch events, so shake is the only input. Known issue: a shake during a
-// transfer restarts it (the review branch ignores shakes until one finishes).
+// or touch events, so shake is the only input. A shake during a transfer is
+// ignored, so two transfers never interleave their chunks.
 static void tap_handler(AccelAxisType axis, int32_t direction) {
-  s_bpp = (s_bpp == 4) ? 8 : 4;       // shake: toggle 4bpp <-> 8bpp and re-fetch
+  if (s_state == ST_IDLE || s_state == ST_REQ || s_state == ST_RECV) return;
+  s_bpp = (s_bpp == 4) ? 8 : 4;       // shake between transfers, not during one
   request_image();
 }
 
@@ -335,19 +366,22 @@ int main(void) {
   s_inbox = app_message_inbox_size_maximum();
   app_message_register_inbox_received(inbox_received);
   app_message_register_inbox_dropped(inbox_dropped);
-  if (app_message_open(s_inbox, 256) != APP_MSG_OK) {
+  AppMessageResult open_result = app_message_open(s_inbox, 256);
+  if (open_result != APP_MSG_OK) {
     s_inbox = 4096;
-    app_message_open(s_inbox, 256);
+    open_result = app_message_open(s_inbox, 256);
   }
   s_window = window_create();
   window_set_background_color(s_window, GColorBlack);
   window_set_window_handlers(s_window, (WindowHandlers){ .load = window_load, .unload = window_unload });
   window_stack_push(s_window, true);
+  if (open_result != APP_MSG_OK) fail("AppMessage open failed");
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
   accel_tap_service_subscribe(tap_handler);
   app_event_loop();
   accel_tap_service_unsubscribe();
   tick_timer_service_unsubscribe();
+  if (s_timeout) app_timer_cancel(s_timeout);
   free_image();
   window_destroy(s_window);
   return 0;

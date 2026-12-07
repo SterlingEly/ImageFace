@@ -55,7 +55,7 @@ emulator-tested them; main took only the build fix (`c0436b2`); this pass added 
 (survey). "Is there room for something better, even if a bit redundant?" Probably, in layouts,
 ambient arcs and curation, not in image handling.
 
-**Unfixed bugs and risks** (spike, main branch; fixed on the review branch, see "Known bugs").
+**Bugs and risks:** the six spike bugs listed under "Known bugs" were fixed on main on 2026-12-07 by bringing over the review branch's code. One risk stays open: no request ID.
 
 **Pending device checks:** everything. No phone or watch run exists for any code here.
 
@@ -140,10 +140,9 @@ CHANGELOG.md, README.md, STORE_LISTING.md
 - **CloudPebble:** import `SterlingEly/ImageFace`, branch `main`. CloudPebble writes its own wscript.
 - **Local SDK:** `pebble build`, then `pebble install --emulator gabbro` (or `emery`). The official
   SDK servers may be unreachable from some build machines; record which SDK built each result.
-- **Phone-side mock test:** on the review branch, `node tests/phone-transfer.cjs` runs 12 mock
-  AppMessage transfers (both screen sizes, both formats, three chunk sizes, one forced retry each)
-  and 3 invalid requests. Against main's `index.js` the 12 transfers pass and the invalid-request
-  check fails, because main does not validate requests (2026-12-03).
+- **Phone-side mock test:** `node tests/phone-transfer.cjs` runs 12 mock AppMessage transfers
+  (both screen sizes, both formats, three chunk sizes, one forced retry each) and 3 invalid
+  requests. All pass on main since 2026-12-07.
 - Target platforms are deliberately emery and gabbro only; the five other platforms (aplite,
   basalt, chalk, diorite, flint) are out of scope (B&W or low resolution).
 
@@ -202,13 +201,16 @@ every nibble and redraws.
 | Build | `7af0360` (review branch) | SDK 4.44: PBW with emery and gabbro binaries and bundled JS |
 | Mock | `7af0360` | 12 phone-side AppMessage cases pass on source and bundled JS |
 | Emulator | `7af0360` | 4bpp chart displayed with straight grid; gabbro showed the circular rim. emery `22KB 1.24s`, `free 114K>92K>92K`, `inbox 8200 nib hi ok`; gabbro `33KB 0.35s`, `free 114K>81K>81K`, `inbox 8200 nib hi ok`. One run each; not benchmarks. 8bpp not run. |
+| Build + mock | main, 2026-12-07 (review-branch code brought over) | builds for emery and gabbro on SDK 4.47.3; `node tests/phone-transfer.cjs`: 12 transfers and 3 invalid requests pass |
 | Phone / watch | — | none |
 
 ## Known bugs (main branch)
 
-All are fixed on `lumen/pebble-audit-2026-12-02` (`7af0360`, emulator-tested). Merging is the
-owner's decision; a merge will conflict with this pass's comments in `main.c` and `index.js`, so
-take the review branch's code and re-apply the comments.
+**Fixed on main, 2026-12-07.** The code from `lumen/pebble-audit-2026-12-02` (`7af0360`) was
+brought over by hand: `src/c/main.c` and `src/pkjs/index.js` (three-way merge, this file's
+comments kept and updated), plus `tests/phone-transfer.cjs`. `wscript` already matched. The
+branch itself was not merged (it would delete docs written since). The list below is kept as the
+record of what was wrong.
 
 1. **Nibble probe reads the wrong pixel on gabbro**: it indexes the round frame buffer with one
    bytes-per-row value. Fix: `gbitmap_get_data_row_info()`.
@@ -271,6 +273,7 @@ and emulator testing by Lumen (2026-12-02). Image-engine ideas credited to Photo
 
 ## Last updated
 
+2026-12-07 — review-branch fixes brought over to main (code only), comments and docs updated.
 2026-12-03 — handoff pass (comments, docs, design history).
 
 ## Lumen 2026-12-05 — light peer review
@@ -298,4 +301,5 @@ Light review round by Claude-Duet (Claude, working in Claude Duet), 2026-12-05, 
 Not repeated here: known bugs 1-6 above (all still present on `main`, all fixed on `lumen/pebble-audit-2026-12-02`), IF-LUMEN-01, and ARLO-20261205-IMG-01 to 04.
 
 - **IF-CD-01 · idea · medium · emery, gabbro.** The spike exists to measure transfer speed per bit depth, and two of the known bugs skew exactly those numbers: the timer wrap (bug 2, the impossible ~4,294,966 s reading Lumen saw) and a shake restarting a transfer (bug 3, which also interleaves two transfers' chunks). Any timing taken on `main` is suspect. Suggestion: before the next measurement, bring in only the code from `7af0360` (`src/c/main.c`, `src/pkjs/index.js`, `wscript`, `tests/phone-transfer.cjs`) and re-apply this file's comments. Do not merge the branch whole: compared with `main` it deletes about 1,500 lines of docs written since (including `docs/wip/`), and its two later commits (`bf29a6b`, `8cda75c`) are notes only. Merging is Sterling's decision.
+  *Done 2026-12-07:* the code was brought over without merging the branch (see "Known bugs").
 - **IF-CD-02 · docs · low.** PROJECT_CONTEXT says a merge "will conflict with this pass's comments" but not which files and hunks. Checked with `git diff main origin/lumen/pebble-audit-2026-12-02`: the code conflicts are in `src/c/main.c` and `src/pkjs/index.js`, and `wscript` differs too. Listing those three files here would let the next session size the work without trying it.
