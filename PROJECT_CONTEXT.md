@@ -11,12 +11,13 @@ optional info lines, in a handful of designed layouts that leave room for the pi
 synthetic test chart from the phone to the watch and reports size, time and free heap. The face
 itself has not been started in code. There is no store listing.
 
-**Status (2026-12-03):** experiment / pre-design. Product direction proposed, not decided.
-Spike builds on the current SDK; never run on a real watch.
+**Status (2026-12-09):** experiment / pre-design. Product direction proposed, not decided.
+Spike builds on the current SDK and carries the review-branch fixes (2026-12-07); never run on a
+real watch. Open items: "Known issues" below.
 
 ---
 
-## Current state and next steps (2026-12-03)
+## Current state and next steps (2026-12-03; still current 2026-12-09)
 
 **Last work (2026-11-01).** After the spike was written, the owner asked whether this kind of face
 already exists, and for a comparison with the existing photo faces. The survey
@@ -143,6 +144,10 @@ CHANGELOG.md, README.md, STORE_LISTING.md
 - **Phone-side mock test:** `node tests/phone-transfer.cjs` runs 12 mock AppMessage transfers
   (both screen sizes, both formats, three chunk sizes, one forced retry each) and 3 invalid
   requests. All pass on main since 2026-12-07.
+- **Permissions:** `package.json` declares no `usesPermissions`, on purpose. The spike's JavaScript
+  only generates a test chart; it makes no network requests and reads nothing from the phone.
+  Current SDKs print a warning about this on every build; it is expected. Revisit when the real
+  face fetches a user's image or hosts a settings page (ARLO-20261205-IMG-03).
 - Target platforms are deliberately emery and gabbro only; the five other platforms (aplite,
   basalt, chalk, diorite, flint) are out of scope (B&W or low resolution).
 
@@ -224,8 +229,28 @@ record of what was wrong.
    `app_message_open` failure is not reported.
 6. Phone side does not validate the watch's request.
 
-Still open even on the review branch: no request ID, so packets delayed across a timeout cannot
-be told apart (test on hardware before adding one).
+### Known issues (brought current 2026-12-09)
+
+Everything below is open on `main`. None of it matters until the spike is run again to take
+measurements, or the face itself is started.
+
+- **No request ID** (from the review branch): packets delayed across a timeout cannot be told
+  apart. Test on hardware before adding one.
+- **JsReady after a finished image** (ARLO-20261205-IMG-02): `request_image()` now ignores it
+  while a request or transfer is running, but a JsReady that arrives after an image is shown
+  still frees it and fetches again. Fix: act on JsReady only in `ST_IDLE`.
+- **No handshake retry** (IF-LUMEN-01): the phone sends JsReady once with no failure callback, so
+  a lost first message can leave "waiting for phone..." on screen. Add bounded retries and a
+  watch-side timeout.
+- **Test chart colours** (ARLO-20261205-IMG-04): band index 10 is the same blue (`0xC3`) as the
+  nibble probe, so one band can't be told from the probe by eye. Packing tests are unaffected.
+- **Measurements not retaken:** Lumen's gabbro `nib ?` and the ~4,294,966 s reading were on the
+  old code. The fixes for both are in, but no emulator run has checked them since 2026-12-07.
+- **Not on a watch or phone:** no transfer time or heap figure here is from hardware.
+
+The review branch `lumen/pebble-audit-2026-12-02` is now superseded by `main` for code; leave it
+in place (merging it would delete docs written since). IF-CD-02's merge-conflict note no longer
+applies.
 
 ## Rejected approaches
 
@@ -248,6 +273,9 @@ be told apart (test on hardware before adding one).
 | review branch | 2026-12-02 | `7af0360`, `bf29a6b`, `8cda75c` on `lumen/pebble-audit-2026-12-02`: bug fixes, request validation, mock test, docs, emulator evidence. Not merged. |
 | build fix | 2026-12-03 | `c0436b2`: standard wscript from `7af0360`; builds on SDK 4.47.3. |
 | handoff pass | 2026-12-03 | Comments-only code pass (`7688669`) and these docs. |
+| reviews | 2026-12-05 | Lumen, Arlo and Claude-Duet light review rounds, findings logged (docs only). |
+| review fixes | 2026-12-07 | `0182071`: review-branch code brought over by hand, without merging the branch. |
+| docs pass | 2026-12-09 | Status, permissions note, known-issues list, spec pointer fix. |
 
 The manifest version stays `0.1.0`; there is no public version.
 
@@ -273,6 +301,7 @@ and emulator testing by Lumen (2026-12-02). Image-engine ideas credited to Photo
 
 ## Last updated
 
+2026-12-09 — docs pass: current status, permissions posture, known-issues list, spec mockup pointer.
 2026-12-07 — review-branch fixes brought over to main (code only), comments and docs updated.
 2026-12-03 — handoff pass (comments, docs, design history).
 

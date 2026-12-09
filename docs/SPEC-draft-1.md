@@ -36,7 +36,7 @@ What could still be ours (hypotheses — none validated with users):
 
 If after trying Photo Face on a Round 2 none of 1–4 feels like a real improvement, **use Photo Face**.
 
-## 3. Layouts (see mocks/layouts.png — approximate fonts, real ones are Pebble system fonts)
+## 3. Layouts (the mockup, mocks/layouts.png, was never committed; see Corrections at the end)
 
 All layouts: time is the hero; date is small and always directly with the time block.
 

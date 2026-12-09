@@ -5,6 +5,17 @@ Internal history of the Image Face repo. There is no public release; the manifes
 
 ## Unreleased
 
+### 2026-12-09 — docs pass
+- PROJECT_CONTEXT: status brought current, a "Known issues" list of what is still open on `main`,
+  the permissions posture written down (no `usesPermissions`, on purpose, for now), and version
+  history rows for the 2026-12-05 reviews and the 2026-12-07 fixes.
+- SPEC draft 1: the section 3 pointer to the never-committed mockup now says so in place.
+
+### 2026-12-07 — review-branch fixes on main
+- `0182071`: the code from `lumen/pebble-audit-2026-12-02` brought over by hand (`src/c/main.c`,
+  `src/pkjs/index.js`, `tests/phone-transfer.cjs`), comments kept. Fixes the six spike bugs listed
+  in PROJECT_CONTEXT. The branch itself was not merged.
+
 ### License (2026-12-03)
 - Added `LICENSE`: the code is GPL-3.0-or-later. Images and written material are CC BY-SA 4.0. Details in the README's "License" section.
 
