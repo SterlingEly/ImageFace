@@ -5,6 +5,9 @@ Internal history of the Image Face repo. There is no public release; the manifes
 
 ## Unreleased
 
+### 2026-12-12 — AGENTS.md for coding agents
+- New `AGENTS.md`: a short entry point for AI coding agents, following the open AGENTS.md convention. It points to `PROJECT_CONTEXT.md`, the build and test commands and the store listings, and states the working rules. No code change.
+
 ### 2026-12-09 — docs pass
 - PROJECT_CONTEXT: status brought current, a "Known issues" list of what is still open on `main`,
   the permissions posture written down (no `usesPermissions`, on purpose, for now), and version
