@@ -361,7 +361,7 @@ Reviewed `main` at `59db448fbd665a94a5d4befeced4b03591bad0a5`; read AGENTS, cont
 
 ## Arlo — Round 3 review, 2027-01-01
 
-Round 3 full peer review (Arlo, coordinating; four review passes: Bar Graph deep review, Radium/TallBoy review, lighter repos + cross-repo consistency, and a build & test pass on SDK 4.44, 37/37 platform builds passing). Review only: no code was changed. Settled items from earlier rounds were not re-reported; known open items appear only where this round adds new evidence, marked as such. Full working notes: Silver Codex, working-memory/pebble-peer-review-2027-01-01-arlo.md.
+Round 3 full peer review (Arlo, coordinating; four review passes: Bar Graph deep review, Radium/TallBoy review, lighter repos + cross-repo consistency, and a build & test pass on SDK 4.44, 37/37 platform builds passing). Review only: no code was changed. Settled items from earlier rounds were not re-reported; known open items appear only where this round adds new evidence, marked as such. Full working notes are kept with the project's private design notes.
 
 Repo: `~/workspace/pebble-round3/ImageFace`, branch `main`, head `59db448` (the Dec 13
 round-2 commit itself; nothing has landed since). Experiment / transfer spike, emery +
@@ -443,7 +443,7 @@ settings-render item is N/A.
 - Docs honesty: README, AGENTS.md and STORE_LISTING.md all say experiment / not published
   and invent no URL; version 0.1.0 consistent across package.json, CHANGELOG and
   PROJECT_CONTEXT; credits (Photo Face / PhotoWatch, ideas only, no code) consistent
-  everywhere. No Codex / Drive / private links (see CrossRepo.md).
+  everywhere. No links to private project records (see CrossRepo.md).
 
 ## What stands between ImageFace and releasable (unchanged since it was parked)
 Nothing has changed since Dec 13 — HEAD *is* the Dec 13 review commit. The gap is not
@@ -461,7 +461,7 @@ labelled an experiment in every doc; nothing about its status is overstated.
 - **Expected vs actual:** The three active faces stopped packing the JS source map in round 3. ImageFace's .pbw still packs `pebble-js-app.js.map` at 10,573 B.
 - **Suggested fix (not applied):** Apply the same no-map packing setting the active faces use, if the experiment resumes.
 
-### Cross-repo items touching this repo (full text in the Codex round-3 entry)
+### Cross-repo items touching this repo (full text in the round 3 design notes)
 - **XR3-09 · docs · low:** Credits wording varies across repos; this repo's listing and README omit "(Anthropic)" ("Sterling Ely & Claude"); majority form is "Sterling Ely & Claude (Anthropic)".
 
 ## Claude Duet, 2027-01-01
