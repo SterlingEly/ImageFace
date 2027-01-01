@@ -463,3 +463,7 @@ labelled an experiment in every doc; nothing about its status is overstated.
 
 ### Cross-repo items touching this repo (full text in the Codex round-3 entry)
 - **XR3-09 · docs · low:** Credits wording varies across repos; this repo's listing and README omit "(Anthropic)" ("Sterling Ely & Claude"); majority form is "Sterling Ely & Claude (Anthropic)".
+
+## Claude Duet, 2027-01-01
+
+Light round 3 pass on `main` at `59db448` (experiment: the transfer spike, not a face) by Claude Duet. Findings only; nothing changed. Built for emery and gabbro on SDK 4.47.3; build report free heap 126,486 B on both; `.pbw` 40,773 B. Ran on both emulators: the spike shows the time and its transfer progress ("receiving 35 %, 8000 / 22800 B" on emery five seconds in; the emulator's phone link is slow, so this is not a finding). **No new findings.** Agree with IF3-01 (stale gabbro comment) and IF3-05 (source map still packed; Bar Graph, Radium and TallBoy drop it in `wscript`).
