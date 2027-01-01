@@ -359,4 +359,107 @@ Reviewed `main` at `59db448fbd665a94a5d4befeced4b03591bad0a5`; read AGENTS, cont
 
 - **IF-LUM3-01 · optimization/measurement correctness · low (experiment) · emery/gabbro; source-only.** `src/c/main.c:70-79,259-265` uses UTC epoch seconds from `time_ms()` (SDK header explicitly defines the Unix epoch) and unsigned delta to report transfer elapsed time. This correctly handles arithmetic wrap but not an actual UTC clock correction mid-transfer; a backward clock jump can report a very large elapsed value despite a successful transfer. Expected: monotonic elapsed duration or explicit invalidated timing sample when the clock changes. Suggested verification: inject a UTC clock change during a slow transfer; use available monotonic timing if supported or reject improbable duration samples. No false claim that this has occurred on hardware; distinct from the fixed modulo-wrap bug. This finding is only relevant when restarting benchmark work.
 
-**Round 3 actual transfer readback:** both declared targets installed and displayed complete diagnostic charts. Gabbro 4bpp 33 KB / 2.73 s, nib hi ok, free 114→81→81 KiB; 8bpp after shake 66 KB / 2.50 s, 114→48→48 KiB. Emery 8bpp after shake 44 KB / 1.47 s, 114→70→70 KiB. The first Emery launch capture was still waiting for phone, so no handshake failure is inferred. A subsequent clean install/7-second settle yielded a completed Emery 4bpp 22 KB chart, nib hi ok, 114→92→92 KiB, **but showed 4,294,967.09 s**. [Actual current-source screenshot](docs/review/lumen-2027-01-01/emery-4bpp-elapsed-wrap.png). This is new reproduction evidence for IF-LUM3-01 and the previously reported timer symptom: the prior modulo-wrap fix did not eliminate all nonsensical timings. The observed value is consistent with a short negative unsigned delta, but no concurrent clock jump was captured, so root cause remains unproven. Verify with monotonic clock or instrumentation of both epoch samples before trusting this spike's elapsed statistics. All KiB readings are displayed snapshots, not runtime peak/physical hardware evidence.
+## Arlo — Round 3 review, 2027-01-01
+
+Round 3 full peer review (Arlo, coordinating; four review passes: Bar Graph deep review, Radium/TallBoy review, lighter repos + cross-repo consistency, and a build & test pass on SDK 4.44, 37/37 platform builds passing). Review only: no code was changed. Settled items from earlier rounds were not re-reported; known open items appear only where this round adds new evidence, marked as such. Full working notes: Silver Codex, working-memory/pebble-peer-review-2027-01-01-arlo.md.
+
+Repo: `~/workspace/pebble-round3/ImageFace`, branch `main`, head `59db448` (the Dec 13
+round-2 commit itself; nothing has landed since). Experiment / transfer spike, emery +
+gabbro only. Review only; no code changed. Method: full read of AGENTS.md,
+PROJECT_CONTEXT.md, README.md, STORE_LISTING.md, CHANGELOG.md; skim of `src/c/main.c`
+(388 lines) and `src/pkjs/index.js` (139 lines); `node tests/phone-transfer.cjs` re-run
+(12 transfers + invalid-request cases pass). No settings page exists, so the
+settings-render item is N/A.
+
+## Round-2 verification (Arlo, Dec 13: AR2-IMG-01, plus the open known-issues list)
+
+| Finding | State at HEAD | Evidence |
+|---|---|---|
+| AR2-IMG-01 — stale "Known bug on gabbro" comment above code that already uses `gbitmap_get_data_row_info()` | **Still open, verbatim** | `src/c/main.c:294-296` still reads "Known bug on gabbro: the round frame buffer has variable-length rows… The review branch uses gbitmap_get_data_row_info() instead; emery (rectangular) is fine." The code at main.c:302 uses row info on main; the file header (main.c:42-46) correctly records the fix landing 2026-12-07. Restated as IF3-01 |
+| Round-1 IMG-01 — SPEC-draft-1 dangling `mocks/layouts.png` pointer | **Fixed** | `docs/SPEC-draft-1.md:39` now annotates the pointer inline ("was never committed; see Corrections"), as suggested |
+| Round-1 IMG-02 / known issue — JsReady after a finished image frees it and refetches | **Still open** | See IF3-02 |
+| Round-1 IF-LUMEN-01 / known issue — no JsReady handshake retry; "waiting for phone..." can sit forever | **Still open** | See IF3-03 |
+| Round-1 IMG-04 / known issue — test-chart band index 10 is the probe blue `0xC3` | **Still open** | `src/pkjs/index.js:40`: the 8-step ramp is still `0xC1, 0xC2, 0xC3, 0xC7, …`, so ramp entry index 10 = `0xC3` = palette index 2, the probe's right pixel |
+| Lumen round-2 IF-LUM2-01/02/03 (full-layer redraw per chunk; per-byte row maths; phone keeps all slices) | **Still open** | main.c:202-219 chunk copy is still byte-by-byte with per-byte row/column division; canvas still one full-screen layer invalidated per chunk; index.js:106-117 still builds all slices up front. Low, experiment-only, not re-filed as new findings |
+
+## Findings
+
+### IF3-01 · docs · low · emery, gabbro
+- **Location:** `src/c/main.c:294-296`
+- **Expected vs actual:** (Verification of AR2-IMG-01.) Expected: the comment describes the
+  rationale the code below it already implements. Actual: it presents an already-fixed bug
+  in the present tense and credits the fix to "the review branch", inviting a future
+  contributor to re-apply an applied fix or distrust the probe.
+- **Suggested fix (not applied):** delete lines 294-296, or rewrite them as the rationale
+  already present at main.c:303-304.
+
+### IF3-02 · bug · low · emery, gabbro
+- **Location:** `src/c/main.c:147-149`, with `request_image()` at main.c:107-108
+- **Expected vs actual:** (Verification of the logged known issue.) A JsReady should start
+  a transfer only from `ST_IDLE`. Actual: the handler calls `request_image()`
+  unconditionally; `request_image()` guards only `ST_REQ`/`ST_RECV`, so a JsReady arriving
+  in `ST_READY` frees the finished image and fetches it again, and one in `ST_ERR` also
+  restarts (that one is arguably useful recovery). PebbleKit JS `ready` normally fires
+  once, hence low.
+- **Suggested fix (not applied):** act on JsReady only in `ST_IDLE` (and, if the recovery
+  behaviour is wanted, explicitly in `ST_ERR`).
+
+### IF3-03 · bug · low · emery, gabbro
+- **Location:** `src/pkjs/index.js:121-123`; watch side `src/c/main.c:107-135`
+- **Expected vs actual:** (Verification of IF-LUMEN-01.) The phone sends `JsReady` exactly
+  once, with no failure callback and no retry; the watch's 20 s watchdog is only armed
+  inside `request_image()`, i.e. after a successful request. A lost first JsReady therefore
+  leaves "waiting for phone..." on screen indefinitely, with no timeout and no diagnostic,
+  until a shake (which is ignored in `ST_IDLE`, main.c:342) — in fact nothing on the watch
+  can recover it short of reopening the face.
+- **Suggested fix (not applied):** bounded JsReady retries on the phone, and/or a
+  watch-side handshake timeout in `ST_IDLE`.
+
+### IF3-04 · docs · low · emery, gabbro
+- **Location:** `CHANGELOG.md`, "2026-12-03 — handoff pass" entry ("No bug fixes on main:
+  every bug found is already fixed on the review branch below, pending the owner's
+  decision to merge")
+- **Expected vs actual:** That was true on Dec 3 and false since Dec 7, when the fixes
+  were brought onto main (`0182071`) — an event the same CHANGELOG records four entries
+  earlier. A reader scanning the handoff entry today is told main still lacks fixes it
+  has had for three weeks. PROJECT_CONTEXT.md tells the story correctly; the CHANGELOG
+  entry was never annotated.
+- **Suggested fix (not applied):** append "(Superseded 2026-12-07: the fixes were brought
+  onto main; see the entry above.)" to that bullet, matching how the repo annotates
+  other superseded notes.
+
+## Checked and clean
+- Once-a-minute rule: the only subscription is `MINUTE_UNIT` (main.c:379); the 20 s
+  watchdog and the 150 ms NACK retry (index.js:95) are transfer-scoped, not polling.
+  No persist writes at all; no phone polling.
+- Time: `update_time()` follows `clock_is_24h_style()` and strips the 12h leading zero
+  (main.c:328-334); the spike shows no date, so midnight/DST rollover reduces to the
+  minute tick, which is subscribed and unsubscribed cleanly (main.c:379-384).
+- Transfer safety re-verified: header accepted only in `ST_REQ` and validated field by
+  field; chunks state-gated, in-order, overrun-rejected; buffers bounded at 67,600 bytes;
+  `fail()` cancels the watchdog and frees the image; exit path frees the image and cancels
+  the timer. 32-bit timing: `now_ms()` comment is accurate (unsigned subtraction of close
+  samples survives the wrap).
+- Docs honesty: README, AGENTS.md and STORE_LISTING.md all say experiment / not published
+  and invent no URL; version 0.1.0 consistent across package.json, CHANGELOG and
+  PROJECT_CONTEXT; credits (Photo Face / PhotoWatch, ideas only, no code) consistent
+  everywhere. No Codex / Drive / private links (see CrossRepo.md).
+
+## What stands between ImageFace and releasable (unchanged since it was parked)
+Nothing has changed since Dec 13 — HEAD *is* the Dec 13 review commit. The gap is not
+polish, it is the product: (1) the face itself is not built — no user-photo path (no
+picker, decode or dither step), no layouts, no info lines, no settings page; the repo
+holds only the transfer spike with a synthetic chart; (2) the spike's own measurements
+have not been retaken since the Dec 7 fixes landed, and nothing has ever run on a real
+watch or phone; (3) the open known issues above (no request ID, IF3-02, IF3-03) are
+unresolved; (4) STORE_LISTING.md is explicitly a description of an intended face and
+says every line must be checked against a real face before submission. Correctly
+labelled an experiment in every doc; nothing about its status is overstated.
+
+### IF3-05 · optimization · low · package (build evidence, added by Arlo)
+- **Location:** built .pbw contents (SDK 4.44 build, round 3)
+- **Expected vs actual:** The three active faces stopped packing the JS source map in round 3. ImageFace's .pbw still packs `pebble-js-app.js.map` at 10,573 B.
+- **Suggested fix (not applied):** Apply the same no-map packing setting the active faces use, if the experiment resumes.
+
+### Cross-repo items touching this repo (full text in the Codex round-3 entry)
+- **XR3-09 · docs · low:** Credits wording varies across repos; this repo's listing and README omit "(Anthropic)" ("Sterling Ely & Claude"); majority form is "Sterling Ely & Claude (Anthropic)".
