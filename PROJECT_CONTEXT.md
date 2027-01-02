@@ -297,7 +297,7 @@ and emulator testing by Lumen (2026-12-02). Image-engine ideas credited to Photo
 |---|---|
 | [TallBoy](https://github.com/SterlingEly/TallBoy) | source of the stacked left/right layouts and the info-slot set |
 | [Radium2](https://github.com/SterlingEly/Radium2) | source of the ring / arc idea (published face) |
-| [BarGraph2](https://github.com/SterlingEly/BarGraph2), [PixelSampler](https://github.com/SterlingEly/PixelSampler), [Monogram](https://github.com/SterlingEly/Monogram) | sibling faces and tools |
+| [BarGraph2](https://github.com/SterlingEly/BarGraph2), [PixelSampler](https://github.com/SterlingEly/PixelSampler), [Monogram](https://github.com/SterlingEly/Monogram) | sibling faces and tools (Bar Graph 2 released as v2.0 on 2027-01-01: [Pebble App Store](https://apps.repebble.com/6b37cae1efe9a20009ea2d26) · [Rebble](https://apps.rebble.io/en_US/application/6b37cae1efe9a20009ea2d26)) |
 
 ## Last updated
 
